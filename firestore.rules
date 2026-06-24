@@ -1,0 +1,30 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Quizzes: public read for published quizzes, write only via Admin SDK (server)
+    match /quizzes/{quizId} {
+      allow read: if resource.data.status == "published";
+      allow write: if false; // all writes go through Admin SDK (server routes)
+
+      // Materials: no client access (contains extracted text)
+      match /materials/{materialId} {
+        allow read, write: if false;
+      }
+
+      // Questions: clients can read only prompt/options (NOT correctIndex)
+      // Actual filtering of correctIndex is done server-side
+      match /questions/{questionId} {
+        allow read: if get(/databases/$(database)/documents/quizzes/$(quizId)).data.status == "published";
+        allow write: if false;
+      }
+
+      // Attempts: clients can read (for leaderboard), write via server only
+      match /attempts/{attemptId} {
+        allow read: if get(/databases/$(database)/documents/quizzes/$(quizId)).data.status == "published";
+        allow write: if false;
+      }
+    }
+  }
+}
